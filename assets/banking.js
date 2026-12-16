@@ -23,7 +23,7 @@
     "url": "https://ppdu.ru/f0f797de-4ec3-4639-9b88-906cd44a15d4"
   }
 };
-  const generalUrl = 'https://ppdu.ru/6841d24d-ac9f-4e31-bdd3-2d1739bee82b';
+  const generalUrl = 'https://ppdu.ru/93071b80-335d-4a1b-9179-44a03b2a7172';
   const frame = document.getElementById('ppdwiOffer');
   if (!frame) return;
   const requested = new URLSearchParams(window.location.search).get('category');
