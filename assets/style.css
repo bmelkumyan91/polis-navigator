@@ -143,3 +143,6 @@ small { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .catalog-switch a:hover { background:#e1f3e9; }
 .catalog-switch a[aria-current="page"] { color:#fff; background:var(--ink); border-color:var(--ink); }
 @media(max-width:500px) { .catalog-switch { gap:8px; } .catalog-switch a { padding-inline:12px; font-size:14px; } }
+
+/* The mortgage provider already draws its own panel. */
+.widget--unframed { border:0; padding:0; border-radius:0; background:transparent; }
