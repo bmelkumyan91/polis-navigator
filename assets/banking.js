@@ -1,0 +1,46 @@
+(function () {
+  'use strict';
+  // Only these predefined provider catalog URLs may be loaded.
+  const catalogs = {
+  "debit": {
+    "label": "Дебетовые карты",
+    "lead": "Доступные дебетовые карты банков и их условия оформления.",
+    "url": "https://ppdu.ru/ab340438-47a2-4579-8085-60405ba42f86"
+  },
+  "credit": {
+    "label": "Кредитные карты",
+    "lead": "Доступные кредитные карты банков, условия и льготные периоды.",
+    "url": "https://ppdu.ru/7f9b3bc4-096d-46e3-9144-e3976271256e"
+  },
+  "deposits": {
+    "label": "Вклады",
+    "lead": "Доступные банковские вклады, ставки и сроки размещения.",
+    "url": "https://ppdu.ru/76c05e43-1d71-4447-90d1-dac0d9e2ce15"
+  },
+  "loans": {
+    "label": "Кредиты",
+    "lead": "Доступные предложения по потребительским кредитам и условия оформления.",
+    "url": "https://ppdu.ru/f0f797de-4ec3-4639-9b88-906cd44a15d4"
+  }
+};
+  const generalUrl = 'https://ppdu.ru/6841d24d-ac9f-4e31-bdd3-2d1739bee82b';
+  const frame = document.getElementById('ppdwiOffer');
+  if (!frame) return;
+  const requested = new URLSearchParams(window.location.search).get('category');
+  const selected = Object.prototype.hasOwnProperty.call(catalogs, requested) ? requested : 'all';
+  const catalog = catalogs[selected];
+  if (catalog) {
+    document.title = catalog.label + ' | Плюсом';
+    document.querySelector('.pagehero h1').textContent = catalog.label;
+    document.querySelector('.pagehero .lead').textContent = catalog.lead;
+    frame.title = catalog.label + ' — предложения Pampadu';
+    frame.style.removeProperty('min-height');
+    frame.removeAttribute('loading');
+  }
+  document.querySelectorAll('[data-bank-category]').forEach(function (link) {
+    if (link.getAttribute('data-bank-category') === selected) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  // Set the selected source before the official provider sizing script runs.
+  frame.src = catalog ? catalog.url : generalUrl;
+})();

@@ -136,3 +136,10 @@ small { color: var(--muted); font-size: 12px; line-height: 1.5; }
  .feature-copy h2 { font-size:30px; }
 }
 @media(prefers-reduced-motion: reduce) { *,*::before,*::after { transition:none !important; scroll-behavior:auto !important; } }
+
+/* Local navigation for the partner's independent catalogs. */
+.catalog-switch { display:flex; flex-wrap:wrap; gap:9px; margin:4px 0 18px; font-size:15px; }
+.catalog-switch a { display:inline-flex; align-items:center; min-height:44px; padding:9px 16px; border:1px solid var(--line); border-radius:11px; text-decoration:none; color:var(--ink); background:var(--pale); font-weight:600; }
+.catalog-switch a:hover { background:#e1f3e9; }
+.catalog-switch a[aria-current="page"] { color:#fff; background:var(--ink); border-color:var(--ink); }
+@media(max-width:500px) { .catalog-switch { gap:8px; } .catalog-switch a { padding-inline:12px; font-size:14px; } }
