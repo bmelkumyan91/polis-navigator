@@ -11,7 +11,7 @@
   const kind = gate.dataset.widgetGate;
   const scope = kind === 'banking' ? gate.dataset.widgetScope : kind;
   const providerUrl = providers[kind];
-  if (!providerUrl || !['osago','ipoteka','debit','credit','deposits','loans','mixed-catalog'].includes(scope)) return;
+  if (!providerUrl || !['osago','ipoteka','banking-view','mixed-catalog'].includes(scope)) return;
   const choice = gate.querySelector('[data-widget-choice]');
   const label = gate.querySelector('[data-widget-choice-text]');
   const details = gate.querySelector('[data-widget-details]');
@@ -35,14 +35,14 @@
     const response = await fetch(url, options);
     if (!response.ok) throw Error('journal');
     const value = await response.json();
-    if (value.scope !== scope || value.version !== 'test-v5' ||
+    if (value.scope !== scope || value.version !== 'test-v6' ||
         typeof value.allowed !== 'boolean' || typeof value.label !== 'string' ||
         typeof value.details !== 'string' || !/^[a-f0-9]{64}$/.test(value.text_hash)) throw Error('terms');
     if (action && value.text_hash !== terms.text_hash) throw Error('terms changed');
     return value;
   }
   function locked(fn) {
-    return navigator.locks ? navigator.locks.request('plusom-test-v5-session', fn) : fn();
+    return navigator.locks ? navigator.locks.request('plusom-test-v6-session', fn) : fn();
   }
   function removeWidget() {
     if (frame) frame.remove();
