@@ -147,12 +147,19 @@ small { color: var(--muted); font-size: 12px; line-height: 1.5; }
 /* The mortgage provider already draws its own panel. */
 .widget--unframed { border:0; padding:0; border-radius:0; background:transparent; }
 
-/* Test-only partner widget gate. */
+/* Test-only contextual widget activation. */
 .widget-consent { width:100%; }
-.widget-consent [data-widget-prompt] { max-width:780px; padding:clamp(18px,4vw,30px); margin:0 auto; border:1px solid var(--line); border-radius:16px; background:#fff; }
-.widget-consent [data-widget-prompt] h2 { margin-top:0; }
-.widget-consent-actions { display:flex; flex-wrap:wrap; gap:12px; }
-.widget-consent button { border:0; cursor:pointer; font-family:inherit; }
-.widget-consent [data-widget-stop] { margin:12px 0; }
+.widget-consent [data-widget-prompt] { padding:16px 18px; max-width:760px; }
+.widget-consent-copy { margin:0 0 14px; }
+.widget-consent-choice { display:flex; align-items:flex-start; gap:10px; margin:0 0 16px; cursor:pointer; font-size:15px; line-height:1.5; }
+.widget-consent-choice input { flex:0 0 auto; width:20px; height:20px; margin:1px 0 0; accent-color:var(--ink); }
+.widget-consent-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px; }
+.widget-consent button { font-family:inherit; cursor:pointer; }
+.widget-consent .btn { border:0; }
+.widget-consent .btn:disabled { opacity:.55; cursor:not-allowed; }
+.widget-text-button { color:var(--ink); background:transparent; border:0; padding:8px 0; font-size:14px; text-decoration:underline; text-underline-offset:3px; }
+.widget-stop { display:block; margin:0 0 8px auto; }
+.widget-test-note, .widget-consent [role=status] { font-size:13px; color:var(--muted); margin:10px 0 0; }
+.widget-consent [role=status]:empty { display:none; }
 .widget-consent [hidden] { display:none !important; }
-@media (max-width:480px) { .widget-consent-actions { flex-direction:column; } }
+@media(max-width:480px) { .widget-consent [data-widget-prompt] { padding:12px 16px; } .widget-stop { margin-right:16px; } }
