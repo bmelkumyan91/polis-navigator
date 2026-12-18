@@ -1,0 +1,20 @@
+/* OSAGO-only static preview; never displays a live third-party iframe before activation. */
+.osago-preview[data-widget-prompt] { display:grid; grid-template-columns:minmax(0,1fr) minmax(0, .85fr); max-width:100%; min-height:350px; padding:0; border-radius:14px; overflow:hidden; background:var(--pale); }
+.osago-preview-main { padding:clamp(24px,4vw,52px); align-self:center; }
+.osago-preview-main h2 { margin:0 0 12px; }
+.osago-preview-main > p { margin:0 0 18px; }
+.osago-preview-photo { background:linear-gradient(90deg,var(--pale),transparent 36%),url("photos/osago.webp") center / cover no-repeat; min-height:100%; }
+.osago-preview-field { display:flex; flex-direction:column; gap:8px; max-width:360px; font-weight:600; font-size:15px; }
+.osago-preview-field input { width:100%; min-height:56px; padding:12px 16px; border:1px solid #a0b8aa; border-radius:11px; background:#fff; color:var(--muted); font:inherit; font-size:20px; letter-spacing:.05em; cursor:not-allowed; opacity:1; }
+.osago-preview-main .osago-preview-hint { font-size:13px; margin:8px 0 18px; }
+.osago-preview-consent { border-top:1px solid var(--line); padding-top:17px; }
+.osago-preview-consent .widget-consent-choice { margin:0 0 8px; }
+.osago-test-details { font-size:13px; margin-left:30px; }
+.osago-test-details summary,.osago-widget-settings summary { cursor:pointer; text-decoration:underline; text-underline-offset:.2em; }
+.osago-test-details p { margin:8px 0; }
+.osago-preview-main .widget-test-note { margin:15px 0 0; }
+.osago-widget-status { margin:12px 16px; font-size:14px; }
+.osago-widget-status:empty { display:none; }
+.osago-widget-settings[hidden] { display:none; }
+.osago-widget-settings button { display:block; text-align:left; }
+@media(max-width:700px) { .osago-preview[data-widget-prompt] { grid-template-columns:minmax(0,1fr); } .osago-preview-photo { min-height:175px; grid-row:1; background:linear-gradient(0deg,var(--pale),transparent 35%),url("photos/osago.webp") center 55% / cover no-repeat; } .osago-preview-main { padding:20px; } }
