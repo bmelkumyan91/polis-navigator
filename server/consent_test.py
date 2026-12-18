@@ -1,4 +1,4 @@
-"""Loopback-only OSAGO experiment. Never use for real applicants."""
+"""Loopback-only scoped widget experiment. Never use for real applicants."""
 import argparse
 import hashlib
 import json
@@ -10,14 +10,30 @@ from contextlib import closing
 from http.cookies import SimpleCookie
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit, unquote
+from urllib.parse import urlsplit, unquote, parse_qs
 
 ROOT = Path(__file__).resolve().parents[1]
-SCOPE = "osago"
-VERSION = "test-v4"
-TEXT = "Разрешаю подключение Pampadu для тестирования. При установке галочки браузер подключится к партнёрскому сервису Pampadu. Это техническая проверка, а не утверждённое согласие на обработку персональных данных. Не вводите реальные данные. Тестовый выбор фиксируется на локальном сервере и действует до 12 часов в этом браузере; его можно сбросить в настройках подключения."
-TEXT_HASH = hashlib.sha256(TEXT.encode()).hexdigest()
-COOKIE = "plusom_test_session"
+VERSION = "test-v5"
+LABELS = {
+    "osago": "ОСАГО",
+    "ipoteka": "ипотечное страхование",
+    "debit": "дебетовые карты",
+    "credit": "кредитные карты",
+    "deposits": "вклады",
+    "loans": "кредиты",
+    "mixed-catalog": "общий каталог финансовых и страховых предложений",
+}
+DETAILS = ("При установке галочки браузер подключится к партнёрскому сервису Pampadu. "
+           "Это техническая проверка, а не юридическое согласие на обработку персональных данных. "
+           "Не вводите реальные данные. Разрешение действует до 12 часов для выбранного раздела "
+           "в этом браузере. Его можно отключить на странице инструмента.")
+
+def terms(scope):
+    label = f"Разрешаю тестовое подключение Pampadu: {LABELS[scope]}."
+    return {"scope": scope, "version": VERSION, "label": label, "details": DETAILS,
+            "text_hash": hashlib.sha256((label + "\n" + DETAILS).encode()).hexdigest()}
+
+COOKIE = "plusom_test_session_v5"
 TTL = 12 * 3600
 PAGES = {"", "osago", "banking", "insurance", "ipoteka", "information"}
 
@@ -64,8 +80,8 @@ class Handler(SimpleHTTPRequestHandler):
     def connect(self):
         return sqlite3.connect(self.server.db, timeout=5, isolation_level=None)
 
-    def state(self, conn, token):
-        row = conn.execute("SELECT action, epoch FROM events WHERE session = ? AND scope = ? AND version = ? AND text_hash = ? ORDER BY id DESC LIMIT 1", (digest(token) if token else "", SCOPE, VERSION, TEXT_HASH)).fetchone()
+    def state(self, conn, token, scope):
+        row = conn.execute("SELECT action, epoch FROM events WHERE session = ? AND scope = ? AND version = ? AND text_hash = ? ORDER BY id DESC LIMIT 1", (digest(token) if token else "", scope, VERSION, terms(scope)["text_hash"])).fetchone()
         return bool(row and row[0] == "grant" and time.time() - row[1] < TTL)
 
     def static_ok(self):
@@ -96,10 +112,18 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.host_ok():
             self.reply(403, {"error": "host"})
             return
-        if self.path == "/api/consent/state":
+        url = urlsplit(self.path)
+        if url.path == "/api/consent/state":
+            params = parse_qs(url.query)
+            values = params.get("scope", [])
+            if len(values) != 1 or values[0] not in LABELS or set(params) != {"scope"}:
+                self.reply(400, {"error": "scope"})
+                return
+            scope = values[0]
             try:
                 with closing(self.connect()) as conn:
-                    self.reply(200, {"allowed": self.state(conn, self.session()), "version": VERSION})
+                    token = self.session()
+                    self.reply(200, {**terms(scope), "allowed": self.state(conn, token, scope)}, None if token else secrets.token_hex(32))
             except sqlite3.Error:
                 self.reply(503, {"error": "journal unavailable"})
             return
@@ -123,20 +147,28 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 < size <= 1024:
                 raise ValueError()
             data = json.loads(self.rfile.read(size))
-            if data not in ({"action": "grant", "version": VERSION}, {"action": "revoke", "version": VERSION}):
+            if not isinstance(data, dict) or set(data) != {"action", "scope", "version", "text_hash"}:
+                raise ValueError()
+            scope = data["scope"]
+            if not isinstance(scope, str) or scope not in LABELS or data["action"] not in ("grant", "revoke"):
+                raise ValueError()
+            if data["version"] != VERSION or data["text_hash"] != terms(scope)["text_hash"]:
                 raise ValueError()
         except (ValueError, UnicodeError):
             self.reply(400, {"error": "invalid choice"})
             return
         action = data["action"]
-        token = self.session() or secrets.token_hex(32)
+        token = self.session()
+        if not token:
+            self.reply(409, {"error": "session required"})
+            return
         try:
             with closing(self.connect()) as conn:
                 conn.execute("BEGIN IMMEDIATE")
                 conn.execute("INSERT INTO events(session,scope,version,text_hash,action,epoch,utc) VALUES(?,?,?,?,?,?,?)",
-                    (digest(token), SCOPE, VERSION, TEXT_HASH, action, time.time(), datetime.now(timezone.utc).isoformat()))
+                    (digest(token), scope, VERSION, terms(scope)["text_hash"], action, time.time(), datetime.now(timezone.utc).isoformat()))
                 conn.commit()
-            self.reply(200, {"allowed": action == "grant", "version": VERSION}, token)
+            self.reply(200, {**terms(scope), "allowed": action == "grant"}, token)
         except sqlite3.Error:
             self.reply(503, {"error": "journal unavailable"})
 
@@ -145,7 +177,7 @@ def build_server(port, data_dir):
     if data_dir == ROOT or ROOT in data_dir.parents:
         raise ValueError("Journal must be outside the repository")
     data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    db = data_dir / "consent-test.sqlite3"
+    db = data_dir / "consent-test-v5.sqlite3"
     with sqlite3.connect(db) as conn:
         conn.execute("""CREATE TABLE IF NOT EXISTS events (
             id INTEGER PRIMARY KEY, session TEXT NOT NULL, scope TEXT NOT NULL,
@@ -162,8 +194,9 @@ if __name__ == "__main__":
     parser.add_argument("--data-dir", type=Path, default=Path.home() / ".plusom-consent-test")
     args = parser.parse_args()
     with build_server(args.port, args.data_dir) as server:
-        print(f"TEST ONLY: http://127.0.0.1:{server.server_port}/osago/; journal: {server.db}", flush=True)
+        print(f"TEST ONLY: http://127.0.0.1:{server.server_port}/; journal: {server.db}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+
