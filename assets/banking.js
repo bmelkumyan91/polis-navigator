@@ -24,7 +24,7 @@
   }
 };
   const generalUrl = 'https://ppdu.ru/93071b80-335d-4a1b-9179-44a03b2a7172';
-  const frame = document.getElementById('ppdwiOffer');
+  const frame = document.querySelector('[data-widget-template]').content.querySelector('#ppdwiOffer');
   if (!frame) return;
   const requested = new URLSearchParams(window.location.search).get('category');
   const selected = Object.prototype.hasOwnProperty.call(catalogs, requested) ? requested : 'all';
@@ -41,6 +41,6 @@
     if (link.getAttribute('data-bank-category') === selected) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  // Set the selected source before the official provider sizing script runs.
-  frame.src = catalog ? catalog.url : generalUrl;
+  // Set the inert template source; widget-consent.js activates it only on explicit action.
+  frame.dataset.src = catalog ? catalog.url : generalUrl;
 })();
