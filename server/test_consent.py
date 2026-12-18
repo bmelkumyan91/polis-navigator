@@ -65,14 +65,30 @@ class JournalTests(unittest.TestCase):
             self.assertTrue(self.choice("grant", scope)[1]["allowed"])
         for scope in LABELS:
             self.assertTrue(self.state(scope)[1]["allowed"])
-        self.choice("revoke", "credit")
+        self.choice("revoke", "banking-view")
         for scope in LABELS:
-            self.assertEqual(self.state(scope)[1]["allowed"], scope != "credit")
+            self.assertEqual(self.state(scope)[1]["allowed"], scope != "banking-view")
+
+    def test_banking_view_shared_and_separate(self):
+        self.state("banking-view")
+        self.assertTrue(self.choice("grant", "banking-view")[1]["allowed"])
+        for category in ("debit", "credit", "deposits", "loans"):
+            # Old category scopes must not accidentally create separate agreements.
+            self.assertEqual(self.state(category)[0], 400)
+        self.assertTrue(self.state("banking-view")[1]["allowed"])
+        for scope in ("osago", "ipoteka", "mixed-catalog"):
+            self.assertFalse(self.state(scope)[1]["allowed"])
+        self.choice("revoke", "banking-view")
+        self.assertFalse(self.state("banking-view")[1]["allowed"])
+
+    def test_banking_script_shared_scope(self):
+        js = (Path(__file__).resolve().parents[1] / "assets/banking.js").read_text(encoding="utf-8")
+        self.assertIn("catalog ? 'banking-view' : 'mixed-catalog'", js)
 
     def test_reject(self):
         self.state()
         self.assertEqual(self.choice("grant", origin="https://example.org")[0], 403)
-        self.assertEqual(self.choice("grant", version="test-v4")[0], 400)
+        self.assertEqual(self.choice("grant", version="test-v5")[0], 400)
         self.assertEqual(self.choice("grant", text_hash="0"*64)[0], 400)
         self.assertEqual(self.state("invalid")[0], 400)
         self.assertEqual(self.req("/api/consent/choice", {"action":"grant","scope":"invalid","version":VERSION,"text_hash":"a"*64})[0], 400)
@@ -132,10 +148,10 @@ class JournalTests(unittest.TestCase):
 
     def test_browser_sessions_independent(self):
         self.state()
-        self.choice("grant", "deposits")
+        self.choice("grant", "banking-view")
         first_cookie = self.cookie
         self.cookie = None
-        self.assertFalse(self.state("deposits")[1]["allowed"])
+        self.assertFalse(self.state("banking-view")[1]["allowed"])
         self.assertNotEqual(first_cookie, self.cookie)
 
 if __name__ == "__main__":
