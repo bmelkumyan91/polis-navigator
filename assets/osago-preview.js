@@ -1,37 +1,36 @@
-/* OSAGO-only facade. Test connection choice, not legal consent or evidence. */
+/* OSAGO v4: test choice recorded server-side before mounting partner content. */
 (function () {
   'use strict';
   const gate = document.querySelector('[data-widget-gate="osago"]');
   const settings = document.querySelector('[data-widget-settings]');
   if (!gate || !settings) return;
-  const key = 'plusom:widget-test:v3:osago';
+  const version = 'test-v4';
   const prompt = gate.querySelector('[data-widget-prompt]');
   const choice = gate.querySelector('[data-widget-choice]');
   const template = gate.querySelector('[data-widget-template]');
   const mount = gate.querySelector('[data-widget-mount]');
   const status = gate.querySelector('[data-widget-status]');
-  let activated = false;
-  function remembered() {
-    try { return sessionStorage.getItem(key) === 'allowed'; } catch (_) { return false; }
-  }
-  function forget() {
-    try { sessionStorage.removeItem(key); } catch (_) {}
+  const stop = settings.querySelector('[data-widget-stop]');
+  let active = false, busy = false, generation = 0;
+  async function request(action) {
+    const resp = await fetch('/api/consent/' + (action ? 'choice' : 'state'), {
+      cache: 'no-store', credentials: 'same-origin',
+      ...(action ? {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action, version})} : {})
+    });
+    if (!resp.ok) throw Error('journal');
+    const result = await resp.json();
+    if (result.version !== version || typeof result.allowed !== 'boolean') throw Error('version');
+    return result.allowed;
   }
   function activate(manual) {
-    if (activated) return;
+    if (active) return;
     const frame = template.content.querySelector('iframe').cloneNode(true);
     const src = frame.dataset.src;
-    if (!src) {
-      choice.checked = false;
-      status.textContent = 'Не удалось подготовить калькулятор.';
-      return;
-    }
-    if (manual) {
-      try { sessionStorage.setItem(key, 'allowed'); } catch (_) {}
-    }
-    activated = true;
-    status.textContent = '';
+    if (!src) throw Error('frame');
+    active = true;
     choice.disabled = true;
+    status.textContent = '';
     prompt.hidden = true;
     settings.hidden = false;
     frame.removeAttribute('data-src');
@@ -40,31 +39,56 @@
     const provider = document.createElement('script');
     provider.src = 'https://b2c.pampadu.ru/ppdw.js';
     provider.addEventListener('error', function () {
-      forget();
-      frame.remove();
-      provider.remove();
-      activated = false;
-      choice.checked = false;
-      choice.disabled = false;
-      prompt.hidden = false;
-      settings.hidden = true;
-      status.textContent = 'Не удалось загрузить калькулятор. Попробуйте установить галочку ещё раз.';
-      if (manual) choice.focus();
+      frame.remove(); provider.remove();
+      status.textContent = 'Не удалось загрузить калькулятор. Отключите подключение и повторите попытку.';
     });
     document.body.appendChild(provider);
     if (manual) mount.focus();
   }
-  choice.checked = false;
-  choice.disabled = false;
-  choice.addEventListener('change', function () {
-    if (choice.checked) activate(true);
+  async function refresh() {
+    if (busy) return;
+    const id = ++generation;
+    choice.disabled = true;
+    try {
+      const allowed = await request();
+      if (id !== generation) return;
+      if (!allowed && active) { window.location.reload(); return; }
+      if (allowed) activate(false);
+      else { choice.checked = false; choice.disabled = false; status.textContent = ''; }
+    } catch (_) {
+      if (id !== generation) return;
+      if (active) {
+        mount.replaceChildren();
+        status.textContent = 'Связь с журналом потеряна. Перезагрузите страницу.';
+        return;
+      }
+      status.textContent = 'Локальный журнал недоступен. Калькулятор не подключён.';
+    }
+  }
+  choice.addEventListener('change', async function () {
+    if (!choice.checked || busy) return;
+    busy = true; ++generation; choice.disabled = true;
+    try {
+      if (!await request('grant')) throw Error('grant');
+      activate(true);
+    } catch (_) {
+      choice.checked = false; choice.disabled = false;
+      status.textContent = 'Не удалось подтвердить выбор. Повторите попытку.';
+    } finally { busy = false; }
   });
-  settings.querySelector('[data-widget-stop]').addEventListener('click', function () {
-    forget();
-    window.location.reload();
+  stop.addEventListener('click', async function () {
+    if (busy) return;
+    busy = true; ++generation; stop.disabled = true;
+    mount.replaceChildren(); // stop iframe immediately
+    try {
+      if (await request('revoke')) throw Error('revoke');
+      window.location.reload();
+    } catch (_) {
+      status.textContent = 'Калькулятор отключён, но журнал не подтвердил отзыв. Повторите попытку.';
+      stop.disabled = false;
+    } finally { busy = false; }
   });
-  window.addEventListener('pageshow', function (event) {
-    if (event.persisted && remembered() !== activated) window.location.reload();
-  });
-  if (remembered()) activate(false);
+  window.addEventListener('pageshow', function (event) { if (event.persisted) refresh(); });
+  window.addEventListener('focus', refresh);
+  refresh();
 })();
