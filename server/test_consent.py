@@ -5,7 +5,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from consent_test import build_server, TEXT_HASH, VERSION, TEXT
+from consent_test import build_server, terms, VERSION, LABELS
 
 class JournalTests(unittest.TestCase):
     def setUp(self):
@@ -39,47 +39,104 @@ class JournalTests(unittest.TestCase):
         c.close()
         return status, body if raw else json.loads(body)
 
-    def choice(self, action, version=VERSION, origin=None):
-        return self.req("/api/consent/choice", {"action": action, "version": version}, origin)
+    def state(self, scope="osago"):
+        return self.req("/api/consent/state?scope=" + scope)
+
+    def choice(self, action, scope="osago", version=VERSION, origin=None, text_hash=None):
+        return self.req("/api/consent/choice", {"action": action, "scope": scope,
+            "version": version, "text_hash": text_hash or terms(scope)["text_hash"]}, origin)
 
     def test_grant_revoke(self):
-        self.assertFalse(self.req("/api/consent/state")[1]["allowed"])
+        self.assertFalse(self.state()[1]["allowed"])
         self.assertTrue(self.choice("grant")[1]["allowed"])
-        self.assertTrue(self.req("/api/consent/state")[1]["allowed"])
+        self.assertTrue(self.state()[1]["allowed"])
         self.assertFalse(self.choice("revoke")[1]["allowed"])
-        self.assertFalse(self.req("/api/consent/state")[1]["allowed"])
+        self.assertFalse(self.state()[1]["allowed"])
         with sqlite3.connect(self.server.db) as c:
             rows = c.execute("SELECT action, text_hash, session FROM events ORDER BY id").fetchall()
         self.assertEqual([r[0] for r in rows], ["grant", "revoke"])
-        self.assertTrue(all(r[1] == TEXT_HASH for r in rows))
+        self.assertTrue(all(r[1] == terms("osago")["text_hash"] for r in rows))
         self.assertNotIn(self.cookie.split("=")[1], [r[2] for r in rows])
 
+    def test_scope_isolation(self):
+        self.state()
+        for scope in LABELS:
+            self.assertFalse(self.state(scope)[1]["allowed"])
+            self.assertTrue(self.choice("grant", scope)[1]["allowed"])
+        for scope in LABELS:
+            self.assertTrue(self.state(scope)[1]["allowed"])
+        self.choice("revoke", "credit")
+        for scope in LABELS:
+            self.assertEqual(self.state(scope)[1]["allowed"], scope != "credit")
+
     def test_reject(self):
+        self.state()
         self.assertEqual(self.choice("grant", origin="https://example.org")[0], 403)
-        self.assertEqual(self.choice("grant", version="other")[0], 400)
-        self.assertFalse(self.req("/api/consent/state")[1]["allowed"])
+        self.assertEqual(self.choice("grant", version="test-v4")[0], 400)
+        self.assertEqual(self.choice("grant", text_hash="0"*64)[0], 400)
+        self.assertEqual(self.state("invalid")[0], 400)
+        self.assertEqual(self.req("/api/consent/choice", {"action":"grant","scope":"invalid","version":VERSION,"text_hash":"a"*64})[0], 400)
+        self.assertFalse(self.state()[1]["allowed"])
         with sqlite3.connect(self.server.db) as c:
             self.assertEqual(c.execute("SELECT count(*) FROM events").fetchone()[0], 0)
 
+    def test_requires_session(self):
+        self.assertEqual(self.choice("grant")[0], 409)
+        self.assertFalse(self.state()[1]["allowed"])
+
     def test_expiry_and_private_paths(self):
+        self.state()
         self.choice("grant")
         with sqlite3.connect(self.server.db) as c:
             c.execute("UPDATE events SET epoch=0")
-        self.assertFalse(self.req("/api/consent/state")[1]["allowed"])
+        self.assertFalse(self.state()[1]["allowed"])
         for path in ("/server/consent_test.py", "/.git/config", "/docs/", "/assets/../server/consent_test.py"):
             self.assertEqual(self.req(path, raw=True)[0], 404)
 
-    def test_text_matches_page(self):
+    def test_text_and_hash(self):
+        import hashlib
+        hashes = set()
+        for scope in LABELS:
+            payload = self.state(scope)[1]
+            expected = hashlib.sha256((payload["label"] + "\n" + payload["details"]).encode()).hexdigest()
+            self.assertEqual(payload["text_hash"], expected)
+            hashes.add(expected)
+        self.assertEqual(len(hashes), len(LABELS))
+
+    def test_html_gates_are_inert(self):
         from html.parser import HTMLParser
-        html = (Path(__file__).resolve().parents[1] / "osago/index.html").read_text(encoding="utf-8")
-        for snippet in TEXT.split(". "):
-            self.assertIn(snippet, html)
+        class Frames(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.frames = []
+            def handle_starttag(self, tag, attrs):
+                if tag == "iframe":
+                    self.frames.append(dict(attrs))
+        for page in ("osago","ipoteka","banking"):
+            html = (Path(__file__).resolve().parents[1] / page / "index.html").read_text(encoding="utf-8")
+            frames = Frames()
+            frames.feed(html)
+            self.assertEqual(len(frames.frames), 1)
+            self.assertNotIn("src", frames.frames[0])
+            self.assertIn("data-widget-choice disabled", html)
+            self.assertIn("data-widget-choice-text", html)
+            self.assertIn("assets/widget-consent.js", html)
+            self.assertNotIn("assets/osago-preview.js", html)
 
     def test_db_failure(self):
+        self.state()
         with sqlite3.connect(self.server.db) as c:
             c.execute("DROP TABLE events")
         self.assertEqual(self.choice("grant")[0], 503)
-        self.assertEqual(self.req("/api/consent/state")[0], 503)
+        self.assertEqual(self.state()[0], 503)
+
+    def test_browser_sessions_independent(self):
+        self.state()
+        self.choice("grant", "deposits")
+        first_cookie = self.cookie
+        self.cookie = None
+        self.assertFalse(self.state("deposits")[1]["allowed"])
+        self.assertNotEqual(first_cookie, self.cookie)
 
 if __name__ == "__main__":
     unittest.main()
