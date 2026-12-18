@@ -146,3 +146,13 @@ small { color: var(--muted); font-size: 12px; line-height: 1.5; }
 
 /* The mortgage provider already draws its own panel. */
 .widget--unframed { border:0; padding:0; border-radius:0; background:transparent; }
+
+/* Test-only partner widget gate. */
+.widget-consent { width:100%; }
+.widget-consent [data-widget-prompt] { max-width:780px; padding:clamp(18px,4vw,30px); margin:0 auto; border:1px solid var(--line); border-radius:16px; background:#fff; }
+.widget-consent [data-widget-prompt] h2 { margin-top:0; }
+.widget-consent-actions { display:flex; flex-wrap:wrap; gap:12px; }
+.widget-consent button { border:0; cursor:pointer; font-family:inherit; }
+.widget-consent [data-widget-stop] { margin:12px 0; }
+.widget-consent [hidden] { display:none !important; }
+@media (max-width:480px) { .widget-consent-actions { flex-direction:column; } }
