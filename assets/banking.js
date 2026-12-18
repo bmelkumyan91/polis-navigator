@@ -43,4 +43,5 @@
   });
   // Set the inert template source; widget-consent.js activates it only on explicit action.
   frame.dataset.src = catalog ? catalog.url : generalUrl;
+  document.querySelector('[data-widget-gate]').dataset.widgetScope = catalog ? 'banking' : 'mixed-catalog';
 })();
