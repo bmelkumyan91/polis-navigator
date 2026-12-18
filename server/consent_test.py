@@ -13,19 +13,16 @@ from pathlib import Path
 from urllib.parse import urlsplit, unquote, parse_qs
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "test-v5"
+VERSION = "test-v6"
 LABELS = {
     "osago": "ОСАГО",
     "ipoteka": "ипотечное страхование",
-    "debit": "дебетовые карты",
-    "credit": "кредитные карты",
-    "deposits": "вклады",
-    "loans": "кредиты",
+    "banking-view": "банковские предложения (дебетовые и кредитные карты, вклады, кредиты)",
     "mixed-catalog": "общий каталог финансовых и страховых предложений",
 }
 DETAILS = ("При установке галочки браузер подключится к партнёрскому сервису Pampadu. "
            "Это техническая проверка, а не юридическое согласие на обработку персональных данных. "
-           "Не вводите реальные данные. Разрешение действует до 12 часов для выбранного раздела "
+           "Не вводите реальные данные. Разрешение действует до 12 часов для указанной группы инструментов "
            "в этом браузере. Его можно отключить на странице инструмента.")
 
 def terms(scope):
@@ -33,7 +30,7 @@ def terms(scope):
     return {"scope": scope, "version": VERSION, "label": label, "details": DETAILS,
             "text_hash": hashlib.sha256((label + "\n" + DETAILS).encode()).hexdigest()}
 
-COOKIE = "plusom_test_session_v5"
+COOKIE = "plusom_test_session_v6"
 TTL = 12 * 3600
 PAGES = {"", "osago", "banking", "insurance", "ipoteka", "information"}
 
@@ -177,7 +174,7 @@ def build_server(port, data_dir):
     if data_dir == ROOT or ROOT in data_dir.parents:
         raise ValueError("Journal must be outside the repository")
     data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    db = data_dir / "consent-test-v5.sqlite3"
+    db = data_dir / "consent-test-v6.sqlite3"
     with sqlite3.connect(db) as conn:
         conn.execute("""CREATE TABLE IF NOT EXISTS events (
             id INTEGER PRIMARY KEY, session TEXT NOT NULL, scope TEXT NOT NULL,
