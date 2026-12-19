@@ -32,7 +32,7 @@ def terms(scope):
 
 COOKIE = "plusom_test_session_v8"
 TTL = 12 * 3600
-PAGES = {"", "osago", "banking", "insurance", "ipoteka", "information"}
+PAGES = {"", "osago", "banking", "insurance", "ipoteka", "information", "property", "travel"}
 
 def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
