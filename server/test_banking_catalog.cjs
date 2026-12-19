@@ -12,7 +12,7 @@ const expected = {
   loans: 'f0f797de-4ec3-4639-9b88-906cd44a15d4'
 };
 function run(search, hostname = '127.0.0.1') {
-  const frames = [], scripts = [], status = {}, heading = {}, lead = {};
+  const frames = [], scripts = [], status = {}, heading = {}, lead = {}, riskNotice = {hidden:false};
   const frame = {style:{removeProperty(){}},removeAttribute(){}};
   const links = Object.keys(expected).map(category => ({
     category, current: false,
@@ -24,6 +24,7 @@ function run(search, hostname = '127.0.0.1') {
     '[data-bank-widget-template]':{content:{querySelector(){return {cloneNode(){return frame;}}}}},
     '[data-bank-widget-mount]':{appendChild(node){frames.push(node);}},
     '[data-bank-widget-status]': status,
+    '[data-credit-risk-notice]': riskNotice,
     '.pagehero h1':heading, '.pagehero .lead':lead
   };
   const document = {
@@ -33,10 +34,11 @@ function run(search, hostname = '127.0.0.1') {
     body:{appendChild(node){scripts.push(node);}}
   };
   vm.runInNewContext(source,{document,window:{location:{hostname,search}},URLSearchParams});
-  return {frames,scripts,links,status};
+  return {frames,scripts,links,status,riskNotice};
 }
 for (const [category,id] of Object.entries(expected)) {
   const out=run(category==='all'?'':'?category='+category);
+  assert.equal(out.riskNotice.hidden, !['all','credit','loans'].includes(category));
   assert.equal(out.frames.length,1);
   assert.equal(out.frames[0].src,'https://ppdu.ru/'+id);
   assert.equal(out.scripts.length,1);
@@ -44,7 +46,10 @@ for (const [category,id] of Object.entries(expected)) {
   assert.deepEqual(out.links.filter(x=>x.current).map(x=>x.category),[category]);
 }
 assert.equal(run('?category=unknown').frames[0].src,'https://ppdu.ru/'+expected.all);
+assert.equal(run('?category=unknown').riskNotice.hidden,false);
 const blocked=run('?category=debit','xn--k1acfcl1f.xn--p1ai');
+assert.equal(blocked.riskNotice.hidden,true);
+assert.equal(run('?category=credit','xn--k1acfcl1f.xn--p1ai').riskNotice.hidden,false);
 assert.equal(blocked.frames.length,0);
 assert.equal(blocked.scripts.length,0);
-console.log('7 catalog checks passed: five categories, unknown category, production guard');
+console.log('Catalog and risk notice checks passed: five categories, unknown category, production guard');
