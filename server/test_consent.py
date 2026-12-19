@@ -81,9 +81,11 @@ class JournalTests(unittest.TestCase):
         self.choice("revoke", "banking-view")
         self.assertFalse(self.state("banking-view")[1]["allowed"])
 
-    def test_banking_script_shared_scope(self):
+    def test_banking_catalog_separate_from_consent_script(self):
         js = (Path(__file__).resolve().parents[1] / "assets/banking.js").read_text(encoding="utf-8")
-        self.assertIn("catalog ? 'banking-view' : 'mixed-catalog'", js)
+        self.assertIn("frame.src = catalog ? catalog.url : generalUrl", js)
+        self.assertIn("window.location.hostname !== '127.0.0.1'", js)
+        self.assertNotIn("/api/consent/", js)
 
     def test_reject(self):
         self.state()
@@ -128,7 +130,7 @@ class JournalTests(unittest.TestCase):
             def handle_starttag(self, tag, attrs):
                 if tag == "iframe":
                     self.frames.append(dict(attrs))
-        for page in ("osago","ipoteka","banking"):
+        for page in ("osago","ipoteka"):
             html = (Path(__file__).resolve().parents[1] / page / "index.html").read_text(encoding="utf-8")
             frames = Frames()
             frames.feed(html)
@@ -138,6 +140,14 @@ class JournalTests(unittest.TestCase):
             self.assertIn("data-widget-choice-text", html)
             self.assertIn("assets/widget-consent.js", html)
             self.assertNotIn("assets/osago-preview.js", html)
+
+    def test_banking_html_has_no_gate(self):
+        html = (Path(__file__).resolve().parents[1] / "banking/index.html").read_text(encoding="utf-8")
+        self.assertIn("data-bank-widget-template", html)
+        self.assertIn("assets/banking.js", html)
+        self.assertNotIn("data-widget-choice", html)
+        self.assertNotIn("data-widget-gate", html)
+        self.assertNotIn("assets/widget-consent.js", html)
 
     def test_db_failure(self):
         self.state()
