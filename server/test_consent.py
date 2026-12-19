@@ -154,6 +154,17 @@ class JournalTests(unittest.TestCase):
         self.assertNotIn("В общем каталоге", html)
         self.assertNotIn("Открыть общий каталог", html)
 
+    def test_partner_catalog_ad_label(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        for page in ("banking", "property", "travel"):
+            html = (root / page / "index.html").read_text(encoding="utf-8")
+            self.assertEqual(html.count('<p class="partner-ad-label">Реклама</p>'), 1)
+            self.assertLess(html.index('class="partner-ad-label"'), html.index("<template"))
+        for page in ("osago", "ipoteka"):
+            html = (root / page / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn('class="partner-ad-label"', html)
+
     def test_banking_html_has_no_gate(self):
         html = (Path(__file__).resolve().parents[1] / "banking/index.html").read_text(encoding="utf-8")
         self.assertIn("data-bank-widget-template", html)
