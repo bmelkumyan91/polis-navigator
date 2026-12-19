@@ -24,6 +24,10 @@
   }
 };
   const generalUrl = 'https://ppdu.ru/93071b80-335d-4a1b-9179-44a03b2a7172';
+  const requested = new URLSearchParams(window.location.search).get('category');
+  const selected = Object.prototype.hasOwnProperty.call(catalogs, requested) ? requested : 'all';
+  const riskNotice = document.querySelector('[data-credit-risk-notice]');
+  if (riskNotice) riskNotice.hidden = !['all', 'credit', 'loans'].includes(selected);
   const template = document.querySelector('[data-bank-widget-template]');
   const mount = document.querySelector('[data-bank-widget-mount]');
   const status = document.querySelector('[data-bank-widget-status]');
@@ -34,8 +38,6 @@
     status.textContent = 'Витрина временно недоступна.';
     return;
   }
-  const requested = new URLSearchParams(window.location.search).get('category');
-  const selected = Object.prototype.hasOwnProperty.call(catalogs, requested) ? requested : 'all';
   const catalog = catalogs[selected];
   if (catalog) {
     document.title = catalog.label + ' | Плюсом';
