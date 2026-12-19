@@ -90,7 +90,7 @@ class JournalTests(unittest.TestCase):
     def test_reject(self):
         self.state()
         self.assertEqual(self.choice("grant", origin="https://example.org")[0], 403)
-        self.assertEqual(self.choice("grant", version="test-v5")[0], 400)
+        self.assertEqual(self.choice("grant", version="test-v6")[0], 400)
         self.assertEqual(self.choice("grant", text_hash="0"*64)[0], 400)
         self.assertEqual(self.state("invalid")[0], 400)
         self.assertEqual(self.req("/api/consent/choice", {"action":"grant","scope":"invalid","version":VERSION,"text_hash":"a"*64})[0], 400)
@@ -136,7 +136,8 @@ class JournalTests(unittest.TestCase):
             frames.feed(html)
             self.assertEqual(len(frames.frames), 1)
             self.assertNotIn("src", frames.frames[0])
-            self.assertIn("data-widget-choice disabled", html)
+            self.assertIn('<button type="button" class="btn" data-widget-choice disabled', html)
+            self.assertNotIn('type="checkbox" data-widget-choice', html)
             self.assertIn("data-widget-choice-text", html)
             self.assertIn("assets/widget-consent.js", html)
             self.assertNotIn("assets/osago-preview.js", html)
