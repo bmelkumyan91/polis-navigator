@@ -167,3 +167,8 @@ small { color: var(--muted); font-size: 12px; line-height: 1.5; }
 /* Visible marking of the partner catalog, separate from the test warning. */
 .partner-ad-label { color:var(--muted); font-size:13px; line-height:1.4; margin:0 0 6px; }
 @media(max-width:600px) { .partner-ad-label { padding-inline:12px; } }
+
+/* Clear, category-specific notice above the credit catalogs. */
+.credit-risk-notice { margin:0 0 12px; padding:14px 18px; border:1px solid #cadbd3; border-radius:12px; background:#f2f7f4; color:var(--ink); font-size:16px; font-weight:600; line-height:1.5; text-align:center; }
+.credit-risk-notice[hidden] { display:none; }
+@media(max-width:600px) { .credit-risk-notice { font-size:14px; padding:12px; } }
