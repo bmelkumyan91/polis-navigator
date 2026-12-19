@@ -3,14 +3,20 @@
   "use strict";
   var consentKey = "financial-site-metrika-consent-v1";
   var counterId = 114145461;
+  var disabledFlag = "disableYaCounter" + counterId;
+  var pageConsent = null;
+  window[disabledFlag] = true;
   function getConsent() {
+    if (pageConsent !== null) return pageConsent;
     try { return localStorage.getItem(consentKey); } catch (_) { return null; }
   }
   function setConsent(value) {
-    try { localStorage.setItem(consentKey, value); } catch (_) { /* storage unavailable */ }
+    pageConsent = value;
+    try { localStorage.setItem(consentKey, value); } catch (_) { /* applies to current page at least */ }
   }
   function startMetrika() {
-    if (window.__financialMetrikaStarted) return;
+    if (getConsent() !== "yes" || window.__financialMetrikaStarted) return;
+    window[disabledFlag] = false;
     window.__financialMetrikaStarted = true;
     (function(m,e,t,r,i,k,a){
       m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
@@ -23,6 +29,25 @@
       referrer:document.referrer, url:location.href,
       accurateTrackBounce:true, trackLinks:true
     });
+  }
+  function stopMetrika() {
+    // Disable even when tag.js is still loading. Destruct is the supported
+    // Metrika API for stopping an already initialized instance.
+    window[disabledFlag] = true;
+    var wasStarted = window.__financialMetrikaStarted;
+    window.__financialMetrikaStarted = false;
+    if (wasStarted && typeof window.ym === "function") {
+      window.ym(counterId, "destruct");
+    }
+  }
+  function syncConsent() {
+    var value = getConsent();
+    if (value === "yes") { removeBanner(); startMetrika(); }
+    else {
+      stopMetrika();
+      if (value === "no") removeBanner();
+      else showBanner();
+    }
   }
   function removeBanner() {
     var banner=document.getElementById("analytics-consent");
@@ -41,7 +66,7 @@
       setConsent("yes"); removeBanner(); startMetrika();
     });
     banner.querySelector('[data-analytics="decline"]').addEventListener("click",function(){
-      setConsent("no"); removeBanner();
+      setConsent("no"); stopMetrika(); removeBanner();
     });
   }
 
@@ -66,13 +91,20 @@
     if (goal) window.ym(counterId, "reachGoal", goal);
   });
   document.addEventListener("DOMContentLoaded",function(){
-    var value=getConsent();
-    if(value==="yes") startMetrika();
-    else if(value!=="no") showBanner();
+    syncConsent();
     document.querySelectorAll("[data-analytics-settings]").forEach(function(link){
       link.addEventListener("click",function(event){
         event.preventDefault(); showBanner();
       });
     });
+  });
+  // Reflect a change in a different same-origin tab and on back/forward restore.
+  window.addEventListener("storage",function(event) {
+    if (event.key !== consentKey && event.key !== null) return;
+    pageConsent = null;
+    syncConsent();
+  });
+  window.addEventListener("pageshow",function(event) {
+    if (event.persisted) { pageConsent = null; syncConsent(); }
   });
 })();
