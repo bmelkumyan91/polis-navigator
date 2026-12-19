@@ -121,7 +121,7 @@ class JournalTests(unittest.TestCase):
             hashes.add(expected)
         self.assertEqual(len(hashes), len(LABELS))
 
-    def test_html_gates_are_inert(self):
+    def test_insurance_templates_are_inert(self):
         from html.parser import HTMLParser
         class Frames(HTMLParser):
             def __init__(self):
@@ -136,10 +136,11 @@ class JournalTests(unittest.TestCase):
             frames.feed(html)
             self.assertEqual(len(frames.frames), 1)
             self.assertNotIn("src", frames.frames[0])
-            self.assertIn('<button type="button" class="btn" data-widget-choice disabled', html)
-            self.assertNotIn('type="checkbox" data-widget-choice', html)
-            self.assertIn("data-widget-choice-text", html)
-            self.assertIn("assets/widget-consent.js", html)
+            self.assertIn("data-insurance-template", html)
+            self.assertNotIn("data-widget-choice", html)
+            self.assertNotIn("data-widget-gate", html)
+            self.assertNotIn("assets/widget-consent.js", html)
+            self.assertIn("assets/insurance-direct-test.js", html)
             self.assertNotIn("assets/osago-preview.js", html)
 
     def test_banking_html_has_no_gate(self):
