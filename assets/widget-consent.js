@@ -7,7 +7,7 @@
     ipoteka: 'https://ipoteka.pampadu.ru/app/ppdw.js'
   };
   const gate = document.querySelector('[data-widget-gate]');
-  if (!gate) return;
+  if (!gate || window.location.hostname !== '127.0.0.1') return;
   const kind = gate.dataset.widgetGate;
   const scope = kind === 'banking' ? gate.dataset.widgetScope : kind;
   const providerUrl = providers[kind];
@@ -35,14 +35,14 @@
     const response = await fetch(url, options);
     if (!response.ok) throw Error('journal');
     const value = await response.json();
-    if (value.scope !== scope || value.version !== 'test-v6' ||
+    if (value.scope !== scope || value.version !== 'test-v8' ||
         typeof value.allowed !== 'boolean' || typeof value.label !== 'string' ||
         typeof value.details !== 'string' || !/^[a-f0-9]{64}$/.test(value.text_hash)) throw Error('terms');
     if (action && value.text_hash !== terms.text_hash) throw Error('terms changed');
     return value;
   }
   function locked(fn) {
-    return navigator.locks ? navigator.locks.request('plusom-test-v6-session', fn) : fn();
+    return navigator.locks ? navigator.locks.request('plusom-test-v8-session', fn) : fn();
   }
   function removeWidget() {
     if (frame) frame.remove();
@@ -86,7 +86,7 @@
         return;
       }
       if (result.allowed) activate(false);
-      else { choice.checked = false; choice.disabled = false; status.textContent = ''; }
+      else { choice.disabled = false; status.textContent = ''; }
     } catch (_) {
       if (active) {
         removeWidget();
@@ -94,14 +94,14 @@
         window.location.reload();
         return;
       }
-      choice.checked = false;
+      
       showError('Журнал недоступен. Инструмент не подключён. Обновите страницу.');
     } finally { busy = false; }
   }
-  choice.checked = false;
+  
   choice.disabled = true;
-  choice.addEventListener('change', async function () {
-    if (!choice.checked || busy || !terms) return;
+  choice.addEventListener('click', async function () {
+    if (choice.disabled || busy || !terms) return;
     busy = true;
     choice.disabled = true;
     try {
@@ -109,7 +109,7 @@
       if (!result.allowed) throw Error('grant');
       activate(true);
     } catch (_) {
-      choice.checked = false;
+      
       choice.disabled = false;
       showError('Не удалось подтвердить выбор. Повторите попытку.');
     } finally { busy = false; }
