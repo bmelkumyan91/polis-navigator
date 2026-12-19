@@ -130,7 +130,7 @@ class JournalTests(unittest.TestCase):
             def handle_starttag(self, tag, attrs):
                 if tag == "iframe":
                     self.frames.append(dict(attrs))
-        for page in ("osago","ipoteka"):
+        for page in ("osago","ipoteka","property","travel"):
             html = (Path(__file__).resolve().parents[1] / page / "index.html").read_text(encoding="utf-8")
             frames = Frames()
             frames.feed(html)
@@ -142,6 +142,17 @@ class JournalTests(unittest.TestCase):
             self.assertNotIn("assets/widget-consent.js", html)
             self.assertIn("assets/insurance-direct-test.js", html)
             self.assertNotIn("assets/osago-preview.js", html)
+
+    def test_new_insurance_routes(self):
+        for page in ("property", "travel"):
+            status, body = self.req("/" + page + "/", raw=True)
+            self.assertEqual(status, 200)
+            self.assertIn(b'data-insurance-widget="' + page.encode() + b'"', body)
+        html = (Path(__file__).resolve().parents[1] / "insurance/index.html").read_text(encoding="utf-8")
+        for page in ("property", "travel"):
+            self.assertIn('class="btn" href="../' + page + '/">', html)
+        self.assertNotIn("В общем каталоге", html)
+        self.assertNotIn("Открыть общий каталог", html)
 
     def test_banking_html_has_no_gate(self):
         html = (Path(__file__).resolve().parents[1] / "banking/index.html").read_text(encoding="utf-8")
