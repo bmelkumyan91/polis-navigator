@@ -24,8 +24,16 @@
   }
 };
   const generalUrl = 'https://ppdu.ru/93071b80-335d-4a1b-9179-44a03b2a7172';
-  const frame = document.querySelector('[data-widget-template]').content.querySelector('#ppdwiOffer');
-  if (!frame) return;
+  const template = document.querySelector('[data-bank-widget-template]');
+  const mount = document.querySelector('[data-bank-widget-mount]');
+  const status = document.querySelector('[data-bank-widget-status]');
+  if (!template || !mount || !status) return;
+  const frame = template.content.querySelector('#ppdwiOffer').cloneNode(true);
+  // Explicit local-only experiment: never enable automatic third-party requests on public deployment.
+  if (window.location.hostname !== '127.0.0.1') {
+    status.textContent = 'Витрина временно недоступна.';
+    return;
+  }
   const requested = new URLSearchParams(window.location.search).get('category');
   const selected = Object.prototype.hasOwnProperty.call(catalogs, requested) ? requested : 'all';
   const catalog = catalogs[selected];
@@ -41,8 +49,14 @@
     if (link.getAttribute('data-bank-category') === selected) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  // Set the inert template source; widget-consent.js activates it only on explicit action.
-  frame.dataset.src = catalog ? catalog.url : generalUrl;
-  document.querySelector('[data-widget-gate]').dataset.widgetScope = catalog ? 'banking-view' : 'mixed-catalog';
+  // Only the preconfigured partner URLs are used; no consent API for read-only catalog testing.
+  frame.src = catalog ? catalog.url : generalUrl;
+  mount.appendChild(frame);
+  const provider = document.createElement('script');
+  provider.src = 'https://ppdu.ru/ppdw.js';
+  provider.addEventListener('error', function () {
+    status.textContent = 'Не удалось загрузить инструмент. Обновите страницу.';
+  });
+  document.body.appendChild(provider);
 })();
 
